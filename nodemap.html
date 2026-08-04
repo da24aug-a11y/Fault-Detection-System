@@ -1,0 +1,391 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200&icon_names=search" />
+    <link rel="icon" href="./circuit.png">
+    <link rel="stylesheet" href="./lv.css">
+        <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Node Mapping</title>
+</head>
+<style>
+.material-symbols-outlined {
+  font-variation-settings:
+  'FILL' 0,
+  'wght' 400,
+  'GRAD' 0,
+  'opsz' 24
+}
+     .map-container {
+            height: 600px;
+            width : 63vw;
+            background-color: #eee;
+            border-radius: 8px;
+            overflow: hidden;
+            position: relative;
+        }
+
+        button{
+            border-radius: 2%;
+            font-size: medium;
+            margin: 1rem;
+            background-color: #1a4f72;
+            color: #ffff;
+        }
+
+        button:hover{
+            background-color: #ffff ;
+            color:#1a4f72;
+        }
+</style>
+
+<body>
+    <div class="container">
+        <header>
+            <div class="logo">
+                <img src="./circuit_w.png" style="height: 6rem; align-self: flex-start;">
+                <h1>Node Mapping</h1>
+            </div>
+            <div class="status-bar">
+                <div class="status-item">
+                    <span class="status-indicator online"></span>
+                    System Online
+                </div>
+                <div class="status-item">
+                    Last Update: <span id="last-update">10:45:32</span>
+                </div>
+            </div>
+        </header>
+        
+        <main>
+            <aside class="sidebar">
+                <ul class="sidebar-menu">
+                    <li><a href="lv_trial.html">Dashboard</a></li>
+                    <li><a href="nodemap.html">Node Map</a></li>
+                    <li><a href="hist.html">Alerts History</a></li>
+                    <li><a href="report.html">Energy Reports</a></li>
+                    <li><a href="sensor.html">Sensor Data</a></li>
+                    <li><a href="settings.html">System Settings</a></li>
+                </ul>
+            </aside>
+
+         <section class="dashboard">
+                <div class="alert-banner" id="global-alert">
+                    <span>⚠️ Alert: Breakage detected at Node 7. Location: 234m from Station A</span>
+                    <button onclick="dismissAlert()">×</button>
+                </div>
+                <div class="search" style="border: #1a4f72;">
+                     <span class="material-symbols-outlined" style="color: black;">search</span>
+                        <input type="text" id="search" class="search" placeholder="Search Node ID" style="padding-left: 1%; color: black;">
+                </div>
+                <div class="grid-container" style=" grid-template-columns: repeat(2, 1fr); gap: 1rem;">
+                 <div class="card">
+                        <div class="card-header">
+                            <h2 class="card-title">Conductor Map</h2>
+                        </div>
+                        <!-- REPLACE conductor-map container -->
+                        <div class="map-container" id="conductor-map"></div>
+
+                 </div>
+                 <div class="card">
+                        <div class="card-header">
+                            <h2 class="card-title">Filter</h2>
+                        </div>
+                        <div class="filter" style="display: flex; flex-direction: column; justify-content: center; width: 10vw;height: auto;">
+                            <button onclick="filterMarkers('all')">All</button>
+                            <button onclick="filterMarkers('green')">Online</button>
+                            <button onclick="filterMarkers('yellow')">Warning</button>
+                            <button onclick="filterMarkers('red')">Offline</button>
+                            <button onclick="filterMarkers('grey')">Under Repairs</button>
+                        </div>
+
+                 </div>
+                     <div class="card" style="width:auto;">
+                        <div class="card-header">
+                            <h2 class="card-title">Selected Node Details</h2>
+                        </div>
+                        <span id="selected-node-id">Node -</span>
+                        <div class="sensor-data">
+                            <div>
+                                <div class="sensor-item">
+                                    <span>Voltage:</span>
+                                    <span class="sensor-value" id="voltage-value">0V</span>
+                                </div>
+                                <div class="sensor-item">
+                                    <span>Current:</span>
+                                    <span class="sensor-value" id="current-value">0A</span>
+                                </div>
+                                <div class="sensor-item">
+                                    <span>Acceleration:</span>
+                                    <span class="sensor-value" id="accel-value">0 g</span>
+                                </div>
+                            </div>
+                            <div>
+                                <div class="sensor-item">
+                                    <span>Harmonics:</span>
+                                    <span class="sensor-value" id="harmonics-value">0% THD</span>
+                                </div>
+                                <div class="sensor-item">
+                                    <span>Acoustic:</span>
+                                    <span class="sensor-value" id="acoustic-value">0dB</span>
+                                </div>
+                                <div class="sensor-item">
+                                    <span>Energy:</span>
+                                    <span class="sensor-value" id="energy-value">0kW</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+        </section>
+        </main>
+
+        <footer>
+            <p>LV Conductor Monitoring System | Power Distribution Network</p>
+        </footer>
+        </div>
+</body>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+<script>
+
+  // Get current page file name
+  const currentPage = window.location.pathname.split("/").pop();
+
+  // Get all sidebar links
+  const links = document.querySelectorAll(".sidebar a");
+
+  // Loop through links and set 'active' class
+  links.forEach(link => {
+    if (link.getAttribute("href") === currentPage) {
+      link.classList.add("active");
+    }
+  });
+
+    let map;
+    const greenMarkers = L.layerGroup();
+    const yellowMarkers = L.layerGroup();
+    const redMarkers = L.layerGroup();
+    const greyMarkers = L.layerGroup();
+
+     const nodes = [
+            { id: 1, status: 'online', voltage: 232, current: 14.8, acceleration: 0.08, harmonics: 2.8, acoustic: 38, energy: 3.42, location: 'Pole 1',Coordinates: '18.5056, 73.8100' },
+            { id: 2, status: 'online', voltage: 231, current: 15.1, acceleration: 0.11, harmonics: 3.1, acoustic: 41, energy: 3.49, location: 'Pole 3',Coordinates: '18.5070, 73.8121' },
+            { id: 3, status: 'warning', voltage: 230, current: 15.2, acceleration: 0.12, harmonics: 3.2, acoustic: 42, energy: 3.5, location: 'Pole 5' ,Coordinates: '18.5092, 73.8146'},
+            { id: 4, status: 'online', voltage: 229, current: 14.9, acceleration: 0.09, harmonics: 2.9, acoustic: 39, energy: 3.41, location: 'Pole 7',Coordinates: '18.5102, 73.8173' },
+            { id: 5, status: 'online', voltage: 231, current: 15.3, acceleration: 0.1, harmonics: 3.0, acoustic: 40, energy: 3.53, location: 'Pole 9',Coordinates: '18.5118, 73.8198' },
+            { id: 6, status: 'warning', voltage: 225, current: 16.8, acceleration: 0.21, harmonics: 4.8, acoustic: 51, energy: 3.78, location: 'Pole 11',Coordinates: '18.5134, 73.8224' },
+            { id: 7, status: 'offline', voltage: 0, current: 0, acceleration: 0, harmonics: 0, acoustic: 0, energy: 0, location: 'Pole 13' , Coordinates: '18.5150, 73.8247'},
+            { id: 8, status: 'online', voltage: 230, current: 15.0, acceleration: 0.08, harmonics: 2.7, acoustic: 37, energy: 3.45, location: 'Pole 15',Coordinates: '18.5162, 73.8271' },
+            { id: 9, status: 'online', voltage: 232, current: 14.7, acceleration: 0.07, harmonics: 2.6, acoustic: 36, energy: 3.41, location: 'Pole 17' ,Coordinates: '18.5176, 73.8298'},
+            { id: 10, status: 'online', voltage: 231, current: 15.2, acceleration: 0.11, harmonics: 3.1, acoustic: 41, energy: 3.51, location: 'Pole 19' ,Coordinates: '18.5190, 73.8325'},
+            { id: 11, status: 'online', voltage: 230, current: 15.1, acceleration: 0.1, harmonics: 3.0, acoustic: 40, energy: 3.47, location: 'Pole 21',Coordinates: '18.5204, 73.8349' },
+            { id: 12, status: 'warning', voltage: 229, current: 14.8, acceleration: 0.09, harmonics: 2.9, acoustic: 39, energy: 3.39, location: 'Pole 23',Coordinates: '18.5214, 73.8373' },
+            { id: 13, status: 'online', voltage: 231, current: 15.3, acceleration: 0.12, harmonics: 3.2, acoustic: 42, energy: 3.53, location: 'Pole 25',Coordinates: '18.5230, 73.8398' },
+            { id: 14, status: 'online', voltage: 230, current: 15.0, acceleration: 0.08, harmonics: 2.8, acoustic: 38, energy: 3.45, location: 'Pole 27' ,Coordinates: '18.5246, 73.8427'},
+            { id: 15, status: 'online', voltage: 232, current: 14.9, acceleration: 0.1, harmonics: 3.0, acoustic: 40, energy: 3.46, location: 'Pole 29' ,Coordinates: '18.5260, 73.8450'},
+            { id: 16, status: 'online', voltage: 231, current: 15.2, acceleration: 0.11, harmonics: 3.1, acoustic: 41, energy: 3.51, location: 'Pole 31' ,Coordinates: '18.5276, 73.8476'},
+            { id: 17, status: 'Under Repairs', voltage: null , current: null , acceleration: null , harmonics: null , acoustic: null , energy: null , location: 'Pole 37' ,Coordinates: '18.5176, 73.8876'},
+            { id: 18, status: 'Under Repairs', voltage: null , current: null, acceleration: null, harmonics: null, acoustic: null , energy: null, location: 'Pole 39' ,Coordinates: '18.53376, 73.8976'},
+            { id: 19, status: 'Under Repairs', voltage: null , current: null, acceleration: null, harmonics: null, acoustic: null, energy: null , location: 'Pole 41' ,Coordinates: '18.4776, 73.8076'},
+        ];
+
+    const coords = [
+        [18.5056, 73.8100], // Node 1
+        [18.5070, 73.8121], // Node 2
+        [18.5092, 73.8146], // Node 3
+        [18.5102, 73.8173], // Node 4
+        [18.5118, 73.8198], // Node 5
+        [18.5134, 73.8224], // Node 6
+        [18.5150, 73.8247], // Node 7 breakage
+        [18.5162, 73.8271], // Node 8
+        [18.5176, 73.8298], // Node 9
+        [18.5190, 73.8325], // Node 10
+        [18.5204, 73.8349], // Node 11
+        [18.5214, 73.8373], // Node 12
+        [18.5230, 73.8398], // Node 13
+        [18.5246, 73.8427], // Node 14
+        [18.5260, 73.8450], // Node 15
+        [18.5276, 73.8476],  // Node 16
+        [18.4976, 73.8276],
+        [18.5156, 73.8316],
+        [18.4996, 73.8076]
+    ];
+
+  function updateSelectedNode(nodeId) {
+            const node = nodes.find(n => n.id === nodeId);
+            if (!node) return;
+            
+            document.getElementById('selected-node-id').textContent = `Node ${node.id}`;
+            document.getElementById('voltage-value').textContent = `${node.voltage}V`;
+            document.getElementById('current-value').textContent = `${node.current}A`;
+            document.getElementById('accel-value').textContent = `${node.acceleration}g`;
+            document.getElementById('harmonics-value').textContent = `${node.harmonics}% THD`;
+            document.getElementById('acoustic-value').textContent = `${node.acoustic}dB`;
+            document.getElementById('energy-value').textContent = `${node.energy}kW`;
+        }
+
+
+   function renderMap() {
+    // Initialize map
+    map = L.map('conductor-map').setView([18.5118, 73.8198], 15); // MIT
+    
+    // Add base map
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        maxZoom: 19,
+        attribution: 'Node Map'
+    }).addTo(map);
+
+    // Marker icons
+    const greenIcon = new L.Icon({
+        iconUrl: 'https://raw.githubusercontent.com/pointhi/leaflet-color-markers/master/img/marker-icon-2x-green.png',
+        shadowUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/0.7.7/images/marker-shadow.png',
+        iconSize: [25, 41],
+        iconAnchor: [12, 41],
+        popupAnchor: [1, -34],
+        shadowSize: [41, 41]
+    });
+
+    const redIcon = new L.Icon({
+        iconUrl: 'https://raw.githubusercontent.com/pointhi/leaflet-color-markers/master/img/marker-icon-2x-red.png',
+        shadowUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/0.7.7/images/marker-shadow.png',
+        iconSize: [25, 41],
+        iconAnchor: [12, 41],
+        popupAnchor: [1, -34],
+        shadowSize: [41, 41]
+    });
+
+     const yelIcon = new L.Icon({
+        iconUrl: 'https://raw.githubusercontent.com/pointhi/leaflet-color-markers/master/img/marker-icon-2x-yellow.png',
+        shadowUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/0.7.7/images/marker-shadow.png',
+        iconSize: [25, 41],
+        iconAnchor: [12, 41],
+        popupAnchor: [1, -34],
+        shadowSize: [41, 41]
+    });
+
+    const greyIcon = new L.Icon({
+        iconUrl: 'https://raw.githubusercontent.com/pointhi/leaflet-color-markers/master/img/marker-icon-2x-grey.png',
+        shadowUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/0.7.7/images/marker-shadow.png',
+        iconSize: [25, 41],
+        iconAnchor: [12, 41],
+        popupAnchor: [1, -34],
+        shadowSize: [41, 41]
+    });
+
+    greenMarkers.addTo(map);
+    yellowMarkers.addTo(map);
+    redMarkers.addTo(map);
+    greyMarkers.addTo(map);
+
+
+    const lineCoords = [];
+
+    nodes.forEach((node, i) => {
+        const latlng = coords[i];
+        let icon;
+        let targetGroup;
+
+            if(node.id == 7){
+                icon = redIcon;
+                targetGroup = redMarkers;
+            }
+            else if (node.id == 6 || node.id == 3 || node.id == 12) {
+                icon = yelIcon;
+                targetGroup = yellowMarkers;
+            }
+            else if (node.id==17|| node.id==18 || node.id == 19) {
+                icon = greyIcon;
+                targetGroup = greyMarkers;
+            }
+            else{
+                icon = greenIcon;
+                targetGroup = greenMarkers;
+            }
+        const marker = L.marker(latlng, { icon })
+            .addTo(targetGroup)
+            .bindPopup(`<b>Node ${node.id}</b><br>${node.location}<br>Status: ${node.status}`);
+            node.marker = marker;
+            if(node.id <=16){
+                lineCoords.push(latlng);
+            }
+    });
+
+    // Draw line
+    const conductorLine = L.polyline(lineCoords, { color: 'blue', weight: 3 }).addTo(map);
+
+    // Zoom map to show all
+    map.fitBounds(conductorLine.getBounds().pad(0.2));
+}
+ renderMap();
+
+document.getElementById("search").addEventListener("change", searchfilter);
+
+ function searchfilter(){
+    const search = parseInt(document.getElementById("search").value.trim());
+
+    map.removeLayer(greenMarkers);
+    map.removeLayer(yellowMarkers);
+    map.removeLayer(redMarkers);
+    map.removeLayer(greyMarkers);
+
+    const node = nodes.find(n => n.id === search);
+    if (node && node.marker) {
+        node.marker.addTo(map);      // add only that marker
+        map.setView(node.marker.getLatLng(), 17); // zoom to it
+        updateSelectedNode(search);
+    }
+    else if (isNaN(search)) {
+        map.addLayer(greenMarkers);
+        map.addLayer(yellowMarkers);
+        map.addLayer(redMarkers);
+        map.addLayer(greyMarkers);
+        map.setView([18.5118, 73.8198], 14);
+         document.getElementById('selected-node-id').textContent = `Node -`;
+    document.getElementById('voltage-value').textContent = `0V`;
+    document.getElementById('current-value').textContent = `0A`;
+    document.getElementById('accel-value').textContent = `0 g`;
+    document.getElementById('harmonics-value').textContent = `0% THD`;
+    document.getElementById('acoustic-value').textContent = `0dB`;
+    document.getElementById('energy-value').textContent = `0kW`;
+    }
+    else{
+        alert("Node Not Found");
+    }
+ }
+
+document.getElementById("search").addEventListener("keyup", function(e) {
+    if (e.key === "Enter") {
+        searchfilter();
+    }
+});
+
+ function filterMarkers(color) {
+    // Remove all groups
+    map.removeLayer(greenMarkers);
+    map.removeLayer(yellowMarkers);
+    map.removeLayer(redMarkers);
+    map.removeLayer(greyMarkers);
+
+    // Add only the selected group
+    if(color === 'green') map.addLayer(greenMarkers);
+    else if(color === 'yellow') map.addLayer(yellowMarkers);
+    else if(color === 'red') map.addLayer(redMarkers);
+    else if(color === 'grey') map.addLayer(greyMarkers);
+    else if(color === 'all') { // show all
+        map.addLayer(greenMarkers);
+        map.addLayer(yellowMarkers);
+        map.addLayer(redMarkers);
+        map.addLayer(greyMarkers);
+    }
+}
+
+function dismissAlert() {
+    const alertBanner = document.getElementById('global-alert');
+    alertBanner.style.display = 'none';
+}
+
+</script>
+</html>

@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+     <link rel="icon" href="./circuit.png">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Login</title>
+    <style>
+    .main{
+    display: flex;
+    flex-direction: row;
+    justify-content: center;
+    align-items: center;
+    margin-top: 150px;
+    height: 100%;
+    width: 100%;
+   }
+   .pic{
+    width: 27vw;
+     height: 55vh;
+     padding-right: 1rem;
+   }
+    .login{
+        display: flex;
+        flex-direction: column;
+        background-color:#1a4f72 ;
+        position:relative;
+        width: 40vw;
+        height: 55vh;
+        
+    }
+ h1{
+        margin-bottom: 0;
+        align-self: center;
+        font-weight: bolder;
+        color: rgb(255, 255, 255);
+        margin-top: 4%;
+        font-size:400%;
+    }
+  
+    .submit{
+        height: 2rem;
+        width: 5rem;
+        font-size: large;
+        font-weight: bold;
+        align-self: center;
+        border-radius: 2rem;
+        background-color: #3498db;
+        color: white;  
+    }
+    .submit:active{
+        background-color: #98a4fb;
+    }
+    .log{
+        width: 30rem;
+        align-self:flex-start;
+        margin-left: 2.5rem;
+        padding-left: 1rem;
+        padding-right: 1rem;
+        margin-top: 1rem;
+         background-color: rgb(255, 255, 255);
+        font-size: large;
+        border-radius: 2rem;
+    }
+    </style>
+</head>
+<body>
+     <section class="main">
+        <img class="pic" src="./circuit.png">
+    <div class="Login">
+        <form class="login" id="loginForm">
+            <h1>Login</h1>
+            <p style="color: #ffff; font-size: large; align-self: center;">Please Enter Login Details
+            </p>
+            <label for="username" style="color: rgb(255, 255, 255); font-size: large; font-weight: bolder; padding-left: 5%;">Username:
+            </label>
+            <input type="text" name="username" id="username" placeholder="Username" class="log" required><br>
+
+            <label for="password"style="color: rgb(251, 251, 251); font-size: large; font-weight: bolder; padding-left: 5%;">Password :
+            </label>
+            <input type="password" name="password" id="password" placeholder="Password" class="log" required><br><br>
+            <button class="submit"type="submit">Login</button>
+            </p>
+        </form>
+    </div>
+    </section>
+    <script>
+        const form = document.getElementById("loginForm");
+
+        form.addEventListener("submit", function(e) {
+      e.preventDefault();
+
+      // Save name in localStorage
+      const uname = document.getElementById("username").value;
+      localStorage.setItem("user",uname);
+
+      // Redirect to dashboard page
+      window.location.href="lv_trial.html";
+       });
+    </script>
+</body>
+</html>
